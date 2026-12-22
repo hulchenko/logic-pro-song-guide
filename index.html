@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From sketch to finished song in Logic Pro</title>
+<style>
+:root{--ink:#2C2C2C;--bg:#E6F1FB;--pink:#F4C0D1;--mint:#9FE1CB;--sun:#FAC775;--lilac:#CECBF6;--green:#97C459;--mute:#5a5a62}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 ui-rounded,"Nunito","Trebuchet MS",-apple-system,"Segoe UI",sans-serif}
+main{max-width:740px;margin:0 auto;padding:36px 18px 80px}
+.badge{display:inline-block;background:var(--sun);border:3px solid var(--ink);border-radius:12px;padding:3px 14px;font-weight:800;font-size:14px;transform:rotate(-2deg);margin-bottom:10px}
+h1{font-size:32px;line-height:1.15;margin:0 0 8px;font-weight:900}
+.sub{margin:0 0 20px;color:var(--mute)}
+.bar{height:20px;background:#fff;border:3px solid var(--ink);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--green);border-right:3px solid var(--ink);transition:width .3s}
+.bar i[style*="width: 0%"]{border-right:0}
+.pct{font-weight:800;font-size:14px;margin:8px 0 26px}
+.stage{background:#fff;border:3px solid var(--ink);border-radius:18px;margin-bottom:18px;box-shadow:4px 4px 0 var(--ink);overflow:hidden}
+.stage.locked{background:#f1f1f1;box-shadow:none}
+.stage.locked .title{color:var(--mute)}
+.head{display:flex;gap:12px;align-items:center;width:100%;padding:14px 16px;background:none;border:0;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.stage.locked .head{cursor:not-allowed}
+.num{flex:none;width:38px;height:38px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-weight:900;background:#fff}
+.c0 .num{background:var(--pink)}.c1 .num{background:var(--mint)}.c2 .num{background:var(--sun)}.c3 .num{background:var(--lilac)}
+.stage.locked .num{background:#ddd}
+.title{font-weight:900;font-size:20px}
+.tag{margin-left:auto;font-size:13px;font-weight:800;border:3px solid var(--ink);border-radius:99px;padding:0 10px;background:#fff;white-space:nowrap}
+.stage.current .tag{background:var(--sun)}
+.stage.done .tag{background:var(--green)}
+.body{padding:0 16px 20px;display:none}
+.stage.open .body{display:block}
+.goal{margin:0 0 16px;font-weight:700}
+ol{list-style:none;margin:0 0 16px;padding:0;counter-reset:s}
+li{counter-increment:s;position:relative;padding-left:44px;margin-bottom:16px}
+li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-weight:900;font-size:14px;background:var(--bg)}
+.what{font-weight:800}
+.what a{color:var(--ink);text-decoration-thickness:2px;text-underline-offset:3px}
+.what a:hover{background:var(--sun)}
+.m{font-weight:700;font-size:13px;color:var(--mute);white-space:nowrap}
+.why{position:relative;margin:8px 0 0;background:var(--bg);border:3px solid var(--ink);border-radius:14px;padding:6px 12px;font-size:15px;font-weight:600}
+.why::before{content:"";position:absolute;left:14px;top:-10px;width:14px;height:14px;background:var(--bg);border-left:3px solid var(--ink);border-top:3px solid var(--ink);transform:rotate(45deg)}
+.paid{border:3px dashed var(--ink);background:#FFF6E3;border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:15px}
+.paid b{display:block;margin-bottom:4px}
+.paid p{margin:4px 0}
+.paid a{color:var(--ink);font-weight:800}
+.donewhen{border-top:3px dotted var(--ink);padding-top:14px;margin-bottom:16px}
+.donewhen span{display:block;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.05em}
+button.go{background:var(--pink);color:var(--ink);border:3px solid var(--ink);border-bottom-width:7px;border-radius:14px;padding:8px 24px;font:inherit;font-weight:900;cursor:pointer}
+button.go:active{border-bottom-width:3px;transform:translateY(4px)}
+.fin{background:var(--green);border:3px solid var(--ink);border-radius:18px;box-shadow:4px 4px 0 var(--ink);padding:16px 18px;margin-bottom:14px;display:none;font-weight:700}
+.fin.show{display:block}
+.reset{background:none;border:0;color:var(--mute);font:inherit;font-size:14px;font-weight:700;text-decoration:underline;cursor:pointer;margin-top:18px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media(max-width:520px){h1{font-size:26px}.m{white-space:normal}}
+</style>
+</head>
+<body>
+<main>
+<span class="badge">4 stages</span>
+<h1>From sketch to finished song in Logic Pro</h1>
+<p class="sub">Finish one stage to open the next.</p>
+<div class="bar"><i id="fill"></i></div>
+<div class="pct" id="pct"></div>
+<div id="stages"></div>
+<div class="fin" id="fin"><b>Track #1 is finished.</b> Start Track #2 from scratch instead of polishing Track #1.</div>
+<button class="reset" id="reset">Reset progress</button>
+</main>
+<script>
+const YT="https://www.youtube.com/watch?v=";
+const S=[
+{t:"Sketch the song",
+ goal:"Turn your 8-bar loop into a full sketch: intro, verse/build, drop, chorus, outro. Use stock sounds and Session Players. Do not touch EQ yet.",
+ steps:[
+  {x:"Learn electronic drum patterns, basslines and song sections",u:"https://learningmusic.ableton.com/",w:"Play with real patterns first, so you know what a song is made of."},
+  {x:"Make music with loops",id:"82tLhj4V20k",l:"#08 Make Music with Loops",v:"20K",w:"Stack loops and hear your idea grow fast."},
+  {x:"Add drums with Drummer",id:"RG474qOg7mo",l:"#15 Drummer, Drum Kit Designer & Multi-Channel Kits",v:"19K",w:"Give your melody a beat without programming a single drum hit."},
+  {x:"Add Session Players and the Chord Track",id:"RkP5xNek7A8",l:"#16 Session Players & Chord Track",v:"13K",w:"A band that follows your chords, so your loop starts to sound like a song."},
+  {x:"Lay out the song with Arrangement Markers",id:"aNBvLAYPhgk",l:"#24 Markers, Arrangement Markers & Cut/Insert Time Editing",v:"10K",w:"Name your intro, verse, drop and chorus, then move whole sections around."},
+  {x:"Read about quantizing and arranging in Logic",u:"https://whylogicprorules.com/advanced-quantizing/",l:"Why Logic Pro Rules: Advanced Quantizing",w:"A short read on keeping your parts tight as the song grows."}
+ ],
+ done:"Your 8-bar loop is now an intro, verse/build, drop, chorus and outro sketch, built with stock sounds and Session Players."},
+{t:"Shape your sounds",
+ goal:"Learn how synth sounds are made. Then rebuild sounds you like inside Retro Synth and Alchemy.",
+ steps:[
+  {x:"Learn synths by playing with them",u:"https://learningsynths.ableton.com/",w:"Turn the knobs and hear what each one does."},
+  {x:"Load instruments and save your patches",id:"zREKaewbBy4",l:"How to Load Software Instruments & Save Patches [Part 3]",v:"4.2K",w:"Find a sound you love and keep it for your next song."},
+  {x:"Try the free Syntorial 2 lessons (see box below). Use Primer as a plugin inside Logic.",u:"https://www.syntorial.com/learn-more/",w:"Free lessons where you learn by doing, not just watching."},
+  {x:"Practice recreating what clicks inside Retro Synth and Alchemy.",w:"Hear a sound you like, then build it yourself. This is the fun part."}
+ ],
+ paid:{name:"Syntorial 2 (paid, optional)",lines:["$129.99 one-time. The first 22 lessons are free: no card, no time limit.","127–129 challenges. Praised in reviews by thesynthsource.com and upsound.org.","Buy it only if you enjoy designing patches."],links:[["thesynthsource.com review","https://thesynthsource.com/syntorial-review/"],["upsound.org review","https://upsound.org/en/software/syntorial/"],["Syntorial","https://www.syntorial.com/learn-more/"]]},
+ done:"You recreated a sound you liked inside Retro Synth or Alchemy."},
+{t:"Add your playing",
+ goal:"Record your own playing: keyboard parts and your guitar with a mic. Tighten the timing and keep it human.",
+ steps:[
+  {x:"Record MIDI and fix timing with quantization",id:"usLzR5f7AUA",l:"How to Record MIDI & Fix Your Timing with Quantization [Part 5]",v:"2.1K",w:"Play your keyboard parts in, then tidy the timing."},
+  {x:"Record without a click and rescue takes with Flashback Capture",id:"TtTYQIYQais",l:"Record Without a Click! Free Tempo Recording & Flashback Capture [Part 8]",v:"2.5K",w:"Play freely, and save a great take even if you forgot to press record."},
+  {x:"Record your guitar with a mic",id:"ozluF8XBSRk",l:"#13 Recording Audio with a Microphone",v:"18K",w:"Your guitar, your sound, right inside your song."},
+  {x:"Combine takes with Quick Swipe Comping",id:"TteM620dXTs",l:"#14 Quick Swipe Comping, Edits & Fades",v:"16K",w:"Build one perfect take out of several tries."},
+  {x:"Tighten timing with Q-Strength and Smart Quantize",u:"https://whylogicprorules.com/advanced-quantizing/",l:"Why Logic Pro Rules: Advanced Quantizing",w:"Fix the timing and keep the feel."},
+  {x:"Humanize velocity",id:"VYveuWIqh8g",l:"Humanizing Your MIDI: Velocity & Realistic Editing [Part 14]",v:"2.9K",w:"Make keyboard parts sound played by a person, not a robot."}
+ ],
+ done:"You recorded your own playing on the keyboard and with a mic, and tightened it with Q-Strength so it still feels human."},
+{t:"Mix and finish",
+ goal:"Mix the song, bounce a finished file, then start Track #2.",
+ steps:[
+  {x:"Mixer overview",id:"pzofwQITdvo",l:"#25 Mixer Overview, Channel Strip Components & Using Plugins",v:"10K",w:"Meet the controls that balance every track."},
+  {x:"Channel EQ",id:"_LBxGW5zHQk",l:"#26 Channel EQ (Equalization Explained!)",v:"11K",w:"Give each sound its own space."},
+  {x:"Compressor",id:"vYO0n2HahxI",l:"#27 Compressor (Compression Explained!)",v:"12K",w:"Even out the loud and quiet parts."},
+  {x:"Sends and buses",id:"U8eABflStak",l:"#28 Sends, Buses, Aux Tracks & Time Based Effects",v:"20K",w:"Share one effect across many tracks."},
+  {x:"Track Stacks",id:"JzwvTXxNJbI",l:"#29 Track Stacks & Bus Processing",v:"10K",w:"Group tracks and mix them as one."},
+  {x:"Automation",id:"fZfqa19mO2Y",l:"#30 Automation (Track & Region Automation)",v:"14K",w:"Make volume and effects move over time."},
+  {x:"Extra mixing and EQ practice: the free mixing and EQ courses on the Mastering.com YouTube channel (5+ hours)",w:"More free practice, if you want it."},
+  {x:"Try Mastering Assistant",id:"lZF2770mna4",l:"#31 Mastering Assistant, LUFS & Loudness Metering",v:"30K",w:"Check how loud your song really is."},
+  {x:"Bounce your finished file",id:"sy-LEVzbegA",l:"#32 Bounce & Export Your Project (Final Mix, Stems & Multitracks)",v:"22K",w:"Turn your project into a real file you can share."},
+  {x:"Read DeSantis, Making Music: \"Problems of finishing\"",u:"https://makingmusic.ableton.com/",w:"Learn why songs stay unfinished, and how to finish yours."}
+ ],
+ done:"You bounced a finished file. Next, start Track #2 from scratch."}
+];
+const KEY="logic-guide-v1";
+let done=+(localStorage.getItem(KEY)||0);
+let openIdx=Math.min(done,S.length-1);
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const link=(h,t)=>`<a href="${h}" target="_blank" rel="noopener">${esc(t)}</a>`;
+function step(s){
+  let what;
+  if(s.id)what=`${esc(s.x)}: ${link(YT+s.id,s.l)} <span class="m">${s.v} views</span>`;
+  else if(s.u&&s.l)what=`${esc(s.x)}: ${link(s.u,s.l)}`;
+  else if(s.u)what=link(s.u,s.x);
+  else what=esc(s.x);
+  return `<li><div class="what">${what}</div><p class="why">${esc(s.w)}</p></li>`;
+}
+function render(){
+  document.getElementById("stages").innerHTML=S.map((s,i)=>{
+    const st=i<done?"done":i===done?"current":"locked";
+    const tag=st==="done"?"Done":st==="current"?"Current":"Locked";
+    const paid=s.paid?`<div class="paid"><b>${esc(s.paid.name)}</b>${s.paid.lines.map(l=>`<p>${esc(l)}</p>`).join("")}<p>${s.paid.links.map(l=>link(l[1],l[0])).join(" · ")}</p></div>`:"";
+    const btn=st==="current"?`<button class="go" data-i="${i}">I did this!</button>`:"";
+    return `<section class="stage c${i} ${st}${i===openIdx&&st!=="locked"?" open":""}">
+<button class="head" data-h="${i}" ${st==="locked"?"disabled":""}><span class="num">${st==="done"?"✓":i+1}</span><span class="title">${esc(s.t)}</span><span class="tag">${tag}</span></button>
+<div class="body"><p class="goal">${esc(s.goal)}</p><ol>${s.steps.map(step).join("")}</ol>${paid}<div class="donewhen"><span>Done when</span>${esc(s.done)}</div>${btn}</div></section>`;
+  }).join("");
+  document.getElementById("fill").style.width=Math.round(done/S.length*100)+"%";
+  document.getElementById("pct").textContent=`${done} of ${S.length} stages done`;
+  document.getElementById("fin").classList.toggle("show",done>=S.length);
+}
+document.addEventListener("click",e=>{
+  const g=e.target.closest(".go");
+  if(g){done=Math.max(done,+g.dataset.i+1);localStorage.setItem(KEY,done);openIdx=Math.min(done,S.length-1);render();window.scrollTo({top:0,behavior:"smooth"});return}
+  const h=e.target.closest(".head");
+  if(h&&!h.disabled){const i=+h.dataset.h;openIdx=openIdx===i?-1:i;render()}
+});
+document.getElementById("reset").onclick=()=>{if(confirm("Reset all progress?")){localStorage.removeItem(KEY);done=0;openIdx=0;render()}};
+render();
+</script>
+</body>
+</html>
